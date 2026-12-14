@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CertiChain — Verifikasi Ijazah & Sertifikat Blockchain</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-body: #F5F2EB;
+      --bg-card: #FCFBF8;
+      --bg-subtle: #EDE8DE;
+      --charcoal: #232220;
+      --charcoal-soft: #383633;
+      --text-main: #232220;
+      --text-muted: #6E6A63;
+      --accent: #3F5E5A;
+      --danger: #B84A39;
+      --danger-hover: #9C3B2C;
+      --success: #3A6B4C;
+      --border: #DFD9CE;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      line-height: 1.55;
+      padding-bottom: 56px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseBeacon {
+      0% { box-shadow: 0 0 0 0 rgba(214, 199, 178, 0.65); }
+      70% { box-shadow: 0 0 0 8px rgba(214, 199, 178, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(214, 199, 178, 0); }
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.97) translateY(6px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes feedSlideIn {
+      from { opacity: 0; transform: translateX(-10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Navbar */
+    .navbar {
+      background: var(--charcoal);
+      color: #F5F2EB;
+      padding: 16px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .nav-container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #D6C7B2;
+      animation: pulseBeacon 2.4s infinite ease-out;
+    }
+
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #FCFBF8;
+    }
+
+    .network-pill {
+      font-size: 0.75rem;
+      background: rgba(245, 242, 235, 0.1);
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: #D6D0C4;
+      font-weight: 500;
+      transition: background-color 0.25s ease, transform 0.25s ease;
+    }
+
+    .network-pill:hover {
+      background: rgba(245, 242, 235, 0.16);
+      transform: translateY(-1px);
+    }
+
+    /* Container & Staggered Entry */
+    .container {
+      max-width: 1120px;
+      margin: 28px auto 0;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .container > * {
+      animation: fadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .container > *:nth-child(1) { animation-delay: 0.04s; }
+    .container > *:nth-child(2) { animation-delay: 0.10s; }
+    .container > *:nth-child(3) { animation-delay: 0.16s; }
+    .container > *:nth-child(4) { animation-delay: 0.22s; }
+    .container > *:nth-child(5) { animation-delay: 0.28s; }
+    .container > *:nth-child(6) { animation-delay: 0.34s; }
+    .container > *:nth-child(7) { animation-delay: 0.40s; }
+
+    /* Wallet Info Strip */
+    .wallet-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: 0 2px 8px rgba(35, 34, 32, 0.03);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-3px);
+      border-color: #C9C0B0;
+      box-shadow: 0 8px 20px rgba(35, 34, 32, 0.06);
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-main);
+      word-break: break-all;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+    }
+
+    /* Cards & Layout */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 24px;
+    }
+
+    @media (max-width: 540px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 2px 10px rgba(35, 34, 32, 0.03);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .card:hover {
+      border-color: #D2C9BA;
+      box-shadow: 0 8px 24px rgba(35, 34, 32, 0.045);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-header h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-main);
+    }
+
+    /* Buttons */
+    button {
+      position: relative;
+      overflow: hidden;
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.22s ease,
+                  background-color 0.22s ease;
+    }
+
+    button::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 65%;
+      height: 100%;
+      background: linear-gradient(115deg, transparent 0%, rgba(255, 255, 255, 0.26) 50%, transparent 100%);
+      transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    button:hover:not(:disabled)::after { left: 145%; }
+    button:hover:not(:disabled) { transform: translateY(-2px); }
+    button:active:not(:disabled) { transform: translateY(0) scale(0.975); transition-duration: 0.08s; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-connect {
+      background: #E8E1D5;
+      color: var(--charcoal);
+    }
+
+    .btn-connect:hover:not(:disabled) {
+      background: #F5F2EB;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+    }
+
+    .btn-primary {
+      background: var(--charcoal);
+      color: #FCFBF8;
+      width: 100%;
+      padding: 12px 16px;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--charcoal-soft);
+      box-shadow: 0 6px 16px rgba(35, 34, 32, 0.18);
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #FCFBF8;
+      padding: 10px 18px;
+      white-space: nowrap;
+    }
+
+    .btn-accent:hover:not(:disabled) {
+      background: #314B47;
+      box-shadow: 0 6px 16px rgba(63, 94, 90, 0.22);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #FCFBF8;
+      width: 100%;
+      padding: 12px 16px;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger-hover);
+      box-shadow: 0 6px 16px rgba(184, 74, 57, 0.22);
+    }
+
+    .btn-secondary {
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      font-size: 0.825rem;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #E3DDD1;
+      border-color: #C7BEB0;
+      box-shadow: 0 4px 12px rgba(35, 34, 32, 0.07);
+    }
+
+    /* Forms & Verify Bar */
+    .form-group { margin-bottom: 16px; }
+
+    label {
+      display: block;
+      font-size: 0.825rem;
+      font-weight: 600;
+      color: #4A4741;
+      margin-bottom: 6px;
+      transition: color 0.2s ease;
+    }
+
+    .form-group:focus-within label { color: var(--charcoal); }
+
+    input[type="text"],
+    select {
+      width: 100%;
+      padding: 10px 13px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.875rem;
+      color: var(--text-main);
+      background: #F8F5EE;
+      transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    }
+
+    input[type="text"]::placeholder { color: #9E998F; }
+
+    input[type="text"]:focus,
+    select:focus {
+      outline: none;
+      background: #FFFFFF;
+      border-color: var(--charcoal);
+      box-shadow: 0 0 0 3px rgba(35, 34, 32, 0.08);
+      transform: translateY(-1px);
+    }
+
+    .verify-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .verify-bar input { flex: 1; min-width: 220px; }
+
+    .verify-result-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      font-size: 0.875rem;
+    }
+
+    .verify-result-box > div { animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    .verify-detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed #D3CCC0;
+    }
+
+    .verify-item-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .verify-item-val {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-main);
+      word-break: break-all;
+      margin-top: 2px;
+    }
+
+    /* Status Box & Alerts */
+    .tx-banner {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--charcoal);
+      padding: 14px 18px;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      word-break: break-word;
+      transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+    }
+
+    .tx-banner.tx-error { border-left-color: var(--danger); background: #FBF3F1; color: #8C3325; }
+    .tx-banner.tx-success { border-left-color: var(--success); background: #F1F7F3; color: #285238; }
+
+    /* Certificate Cards */
+    .dashboard-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-subtle);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+    }
+
+    .cert-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 16px;
+    }
+
+    .kartu {
+      background: #F9F7F3;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.24s ease,
+                  background-color 0.24s ease,
+                  border-color 0.24s ease;
+    }
+
+    .kartu:hover {
+      background: #FFFFFF;
+      border-color: #C7BEB0;
+      transform: translateY(-4px);
+      box-shadow: 0 10px 24px rgba(35, 34, 32, 0.07);
+    }
+
+    .kartu-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .kartu-nomor {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      font-size: 0.82rem;
+      color: var(--accent);
+      background: rgba(63, 94, 90, 0.1);
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-valid { background: #E2EFE6; color: #285238; }
+    .badge-revoked { background: #F8E3DF; color: #8C3325; }
+
+    .kartu-nama { font-size: 1.02rem; font-weight: 700; color: var(--text-main); margin-bottom: 2px; }
+    .kartu-prodi { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 14px; }
+
+    .kartu-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      border-top: 1px dashed #D3CCC0;
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      word-break: break-all;
+    }
+
+    /* IPFS Link Styling */
+    .ipfs-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent);
+      color: #FCFBF8;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.84rem;
+      padding: 8px 14px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      transition: background-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .ipfs-link:hover {
+      background: #314B47;
+      transform: translateY(-1px);
+    }
+
+    /* Live Feed */
+    .feed-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      max-height: 340px;
+      overflow-y: auto;
+      font-size: 0.85rem;
+    }
+
+    .feed-box .item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      line-height: 1.5;
+      animation: feedSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .feed-box .item:hover {
+      background: #FFFFFF;
+      border-color: #C7BEB0;
+      transform: translateX(4px);
+    }
+
+    .feed-box .item:last-child { margin-bottom: 0; }
+
+    .feed-tag-new {
+      display: inline-block;
+      background: #E2EFE6;
+      color: #285238;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.71rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+      margin-right: 6px;
+    }
+
+    .feed-tag-hist {
+      display: inline-block;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.71rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+      margin-right: 6px;
+    }
+
+    .empty-state { color: var(--text-muted); font-size: 0.875rem; }
+  </style>
+</head>
+<body>
+
+  <!-- Header / Navbar -->
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>CertiChain</h1>
+        <span class="network-pill">Hardhat Local • 31337</span>
+      </div>
+      <button id="btnConnect" class="btn-connect">Connect Wallet</button>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- 1. Ringkasan Akun & Kontrak -->
+    <section class="wallet-grid">
+      <div class="stat-card">
+        <div class="stat-label">Wallet Terhubung</div>
+        <div id="address" class="stat-value mono">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Saldo ETH</div>
+        <div id="saldo" class="stat-value">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Admin Kampus (On-Chain)</div>
+        <div id="admin" class="stat-value mono">-</div>
+      </div>
+    </section>
+
+    <!-- 2. Status Transaksi Global -->
+    <div id="elTx" class="tx-banner">
+      Status Transaksi: Belum ada transaksi (Connect Wallet dulu).
+    </div>
+
+    <!-- 3. Dashboard Sertifikat Milik Akun -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Sertifikat Tersimpan di Akun Terhubung</h2>
+        <button id="btnRefresh" class="btn-secondary">Refresh Dashboard</button>
+      </div>
+      <div class="dashboard-meta">
+        <span>Daftar ijazah yang terdaftar pada alamat wallet aktif Anda</span>
+        <span><strong>Total Dimiliki:</strong> <span id="jumlah">-</span></span>
+      </div>
+      <div id="daftar" class="cert-list">
+        <p class="empty-state">Hubungkan wallet untuk memuat daftar ijazah milik akun Anda.</p>
+      </div>
+    </section>
+
+    <!-- 4. Write Transactions (Admin Only) -->
+    <section class="grid-2">
+      <!-- Form 1: Terbitkan -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Terbitkan Ijazah Baru</h2>
+        </div>
+
+        <div class="form-group">
+          <label for="inputNomorBaru">Nomor Ijazah (Format IJZ-YYYY-NNN)</label>
+          <input type="text" id="inputNomorBaru" class="mono" placeholder="Contoh: IJZ-2026-005" />
+        </div>
+
+        <div class="form-group">
+          <label for="inputNamaBaru">Nama Pemilik</label>
+          <input type="text" id="inputNamaBaru" placeholder="Contoh: Giselle Uchinaga" />
+        </div>
+
+        <div class="form-group">
+          <label for="inputProdiBaru">Program Studi</label>
+          <input type="text" id="inputProdiBaru" placeholder="Contoh: Sistem Informasi" />
+        </div>
+
+        <div class="form-group">
+          <label for="inputHashBaru">Hash Dokumen (IPFS)</label>
+          <input type="text" id="inputHashBaru" class="mono" placeholder="Contoh: QmHashDokumenKelima345" />
+        </div>
+
+        <div class="form-group">
+          <label for="inputMhsBaru">Alamat Wallet Mahasiswa (0x...)</label>
+          <input type="text" id="inputMhsBaru" class="mono" placeholder="0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266" />
+        </div>
+
+        <button id="btnTerbitkan" class="btn-primary" disabled>Terbitkan Ijazah</button>
+      </div>
+
+      <!-- Form 2: Cabut -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Cabut Status Ijazah</h2>
+        </div>
+
+        <div class="form-group">
+          <label for="pilihIjazah">Pilih Nomor Ijazah Valid</label>
+          <select id="pilihIjazah">
+            <option value="">-- Hubungkan Wallet untuk Memuat Ijazah --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="inputAlasan">Alasan Pencabutan</label>
+          <input type="text" id="inputAlasan" placeholder="Contoh: Kesalahan data akademik" />
+        </div>
+
+        <button id="btnKirim" class="btn-danger" disabled>Cabut Ijazah (Kirim Transaksi)</button>
+      </div>
+    </section>
+
+    <!-- 5. [BARU P14] Dokumen Pendukung Ijazah (IPFS / Hash-on-Chain) -->
+    <section class="grid-2">
+      <!-- Form Simpan CID -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Tautkan Dokumen IPFS (Simpan CID On-Chain)</h2>
+        </div>
+        <form id="formDokumen">
+          <div class="form-group">
+            <label for="pilihDokumenIjazah">Pilih Nomor Ijazah</label>
+            <select id="pilihDokumenIjazah">
+              <option value="">-- Hubungkan Wallet untuk Memuat Ijazah --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="inputCid">CID IPFS (dari Pinata)</label>
+            <input type="text" id="inputCid" class="mono" placeholder="Contoh: bafybei..." />
+          </div>
+          <button type="submit" id="btnSimpanDokumen" class="btn-primary" disabled>Simpan CID On-Chain</button>
+        </form>
+        <div id="elSimpanDokumen" class="tx-banner" style="margin-top: 14px;">
+          Belum ada CID disimpan.
+        </div>
+      </div>
+
+      <!-- Kartu Tampilan Link Dokumen IPFS -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Dokumen Terlampir (IPFS Gateway)</h2>
+          <button id="btnMuatDokumen" class="btn-secondary">Tampilkan Dokumen</button>
+        </div>
+        <div id="dokumen" class="verify-result-box">
+          <span class="empty-state">Pilih nomor ijazah di samping untuk memeriksa tautan dokumen IPFS on-chain.</span>
+        </div>
+        <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 12px;">
+          File PDF/JPG diunggah ke Pinata (IPFS) — hanya sidik jarinya (CID) yang disimpan di smart contract melalui <code>simpanDokumen</code>. Tautan di atas dibaca langsung dari blockchain, bukan hardcode.
+        </p>
+      </div>
+    </section>
+
+    <!-- 6. Verifikasi Ijazah Publik -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Verifikasi Keaslian Ijazah</h2>
+      </div>
+      <div class="verify-bar">
+        <input
+          type="text"
+          id="inputCariIjazah"
+          class="mono"
+          value="IJZ-2026-001"
+          placeholder="Masukkan Nomor Ijazah (contoh: IJZ-2026-001)"
+        />
+        <button id="btnMuat" class="btn-accent">Verifikasi Nomor</button>
+      </div>
+      <div id="status" class="verify-result-box">
+        <span class="empty-state">Masukkan nomor ijazah di atas lalu klik Verifikasi Nomor.</span>
+      </div>
+    </section>
+
+    <!-- 7. Live Feed Section -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Live Feed Event On-Chain (Real-Time)</h2>
+        <div style="min-width: 280px;">
+          <select id="filterEvent" aria-label="Filter Event">
+            <option value="SEMUA">Semua Event (Penerbitan, Pencabutan &amp; Dokumen)</option>
+            <option value="ADMIN">Hanya Penerbitan ke Akun Admin (0xf39Fd...)</option>
+            <option value="MHS_LAIN">Hanya Penerbitan ke Akun Lain (0x70997...)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="elFeed" class="feed-box">
+        Memuat histori event...
+      </div>
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
